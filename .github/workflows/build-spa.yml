@@ -28,6 +28,10 @@ env:
   # in the JS bundle regardless), so it's fine to hardcode here. Paste your real
   # client ID below before the first push. Leave empty to disable the Google button.
   VITE_GOOGLE_CLIENT_ID: 674405194155-gn7p3ep61ie5rsafc5j2dv2fjkq6240v.apps.googleusercontent.com
+  # Fin del experimento de la tarjeta animada (docs/CARD_ENGAGEMENT_PLAN.md):
+  # el 10 % de holdout veía la tarjeta clásica, sin calendario de adviento.
+  # 'off' = todas las tarjetas ven la versión animada.
+  VITE_CARD_FX_HOLDOUT: 'off'
 
 jobs:
   build-and-push:
@@ -62,5 +66,6 @@ jobs:
             VITE_API_URL=${{ env.VITE_API_URL }}
             VITE_APP_URL=${{ env.VITE_APP_URL }}
             VITE_GOOGLE_CLIENT_ID=${{ env.VITE_GOOGLE_CLIENT_ID }}
+            VITE_CARD_FX_HOLDOUT=${{ env.VITE_CARD_FX_HOLDOUT }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
