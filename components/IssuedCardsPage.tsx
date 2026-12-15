@@ -34,7 +34,7 @@ const AT_RISK_DAYS = 30;
 
 type StageFilter = 'all' | 'open' | 'at_risk' | CardStage;
 type RecencyFilter = 'any' | 'today' | '7d' | '30d' | 'inactive30' | 'inactive60' | 'inactive90';
-type SortKey = 'recent' | 'oldest' | 'progress_desc' | 'progress_asc' | 'remaining' | 'issued_desc' | 'name';
+type SortKey = 'visit' | 'recent' | 'oldest' | 'progress_desc' | 'progress_asc' | 'remaining' | 'issued_desc' | 'name';
 
 const isAtRisk = (row: CardInsight) =>
   row.stage !== 'redeemed' && row.daysSinceActivity !== null && row.daysSinceActivity >= AT_RISK_DAYS;
@@ -74,6 +74,7 @@ const RECENCY_OPTIONS: { value: RecencyFilter; label: string }[] = [
 ];
 
 const SORT_OPTIONS: { value: SortKey; label: string }[] = [
+  { value: 'visit', label: 'Most recent visit' },
   { value: 'recent', label: 'Most recent activity' },
   { value: 'oldest', label: 'Longest without activity' },
   { value: 'remaining', label: 'Closest to reward' },
@@ -94,8 +95,18 @@ const byTimestamp = (pick: (r: CardInsight) => number | null, dir: 1 | -1) =>
     return (av - bv) * dir;
   };
 
+// Last real visit (stamp_add). Advent-game stamps, gifts and issuing don't count.
+// Very old imports without history only have the stored last-visit date.
+const lastVisitAt = (r: CardInsight) =>
+  r.lastStampAt ?? ((r.card.history?.length ?? 0) === 0 ? r.lastActivityAt : null);
+
+const byRecentActivity = byTimestamp((r) => r.lastActivityAt, -1);
+const byRecentVisit = byTimestamp(lastVisitAt, -1);
+
 const SORTERS: Record<SortKey, (a: CardInsight, b: CardInsight) => number> = {
-  recent: byTimestamp((r) => r.lastActivityAt, -1),
+  // Cards with no visit yet sink to the bottom, newest activity first among them.
+  visit: (a, b) => byRecentVisit(a, b) || byRecentActivity(a, b),
+  recent: byRecentActivity,
   oldest: byTimestamp((r) => r.lastActivityAt, 1),
   progress_desc: (a, b) => b.progress - a.progress || a.remaining - b.remaining,
   progress_asc: (a, b) => a.progress - b.progress || b.remaining - a.remaining,
@@ -513,7 +524,7 @@ export const IssuedCardsPage: React.FC<IssuedCardsPageProps> = ({ customers, cam
   const stageFilter = (searchParams.get('stage') ?? 'open') as StageFilter;
   const campaignFilter = searchParams.get('campaign') ?? 'all';
   const recencyFilter = (searchParams.get('recency') ?? 'any') as RecencyFilter;
-  const sortKey = (searchParams.get('sort') ?? 'recent') as SortKey;
+  const sortKey = (searchParams.get('sort') ?? 'visit') as SortKey;
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
   const setFilterParam = useCallback((key: string, value: string, fallback: string) => {
@@ -578,10 +589,10 @@ export const IssuedCardsPage: React.FC<IssuedCardsPageProps> = ({ customers, cam
       if (stageFilter === 'at_risk') return isAtRisk(row);
       return row.stage === stageFilter;
     });
-    return [...filtered].sort(SORTERS[sortKey] ?? SORTERS.recent);
+    return [...filtered].sort(SORTERS[sortKey] ?? SORTERS.visit);
   }, [baseRows, stageFilter, sortKey]);
 
-  const hasActiveFilters = stageFilter !== 'open' || campaignFilter !== 'all' || recencyFilter !== 'any' || sortKey !== 'recent' || normalizedQuery !== '';
+  const hasActiveFilters = stageFilter !== 'open' || campaignFilter !== 'all' || recencyFilter !== 'any' || sortKey !== 'visit' || normalizedQuery !== '';
   const visibleRows = cardRows.slice(0, visibleCount);
 
   const exportCsv = () => {
@@ -788,7 +799,7 @@ export const IssuedCardsPage: React.FC<IssuedCardsPageProps> = ({ customers, cam
           <FilterSelect
             label="Sort by"
             value={sortKey}
-            onChange={(v) => setFilterParam('sort', v, 'recent')}
+            onChange={(v) => setFilterParam('sort', v, 'visit')}
             options={SORT_OPTIONS}
           />
         </div>
